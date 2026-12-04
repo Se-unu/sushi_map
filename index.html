@@ -581,6 +581,7 @@
       $('ticks').appendChild(d);
     });
     WORKS.forEach(w => {
+      if (w.year == null) return; /* 无系年作品不参与时间轴标记 */
       const d = document.createElement('div');
       d.className = 'mk';
       d.style.left = yearPct(w.year) + '%';
@@ -685,7 +686,7 @@
     now.forEach(w => list.appendChild(dockCard(w, true)));
     let cur = null;
     past.forEach(w => {
-      if (w.year !== cur) { cur = w.year; list.appendChild(dockYear(cur)); }
+      if (w.year !== cur) { cur = w.year; list.appendChild(dockYear(cur == null ? '存疑' : cur)); }
       list.appendChild(dockCard(w, false));
     });
     list.scrollLeft = keep;
@@ -752,7 +753,8 @@
     seal.textContent = w.genre === '尺牍' ? '牍' : w.genre;
     seal.style.background = GC[w.genre];
     $('pTitle').textContent = w.label || w.title;
-    $('pMeta').textContent = w.date + ' · ' + (w.year - 1035) + ' 岁 · ' +
+    const ageStr = (w.year == null) ? '' : ' · ' + (w.year - 1035) + ' 岁';
+    $('pMeta').textContent = w.date + ageStr + ' · ' +
       pl.ancient + '（' + pl.modern + '）';
     /* 长题：主标题用短 label，完整原题以小字副题显示，避免标题换行溢出 */
     $('pSub').textContent = (w.label && w.label !== w.title) ? w.title : '';
