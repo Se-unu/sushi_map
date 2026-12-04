@@ -573,12 +573,18 @@
      不再按「每十年」机械标刻度。 */
   const KEY_YEARS = [1037, 1057, 1061, 1072, 1074, 1079, 1080, 1082, 1084, 1089, 1091, 1094, 1097, 1100, 1101];
   function buildAxis() {
+    let prevDown = false;
     KEY_YEARS.forEach((y, i) => {
       const d = document.createElement('div');
       d.className = 'tk';
       d.style.left = yearPct(y) + '%';
-      /* 相邻年份过近（差 1 年）时，数字移到轴下方，避免重叠 */
-      if (i > 0 && y - KEY_YEARS[i - 1] <= 1) d.classList.add('down');
+      /* 相邻年份过近（差 ≤2 年）时，数字上下交错，避免重叠 */
+      if (i > 0 && y - KEY_YEARS[i - 1] <= 2) {
+        prevDown = !prevDown; /* 与上一个刻度反向 */
+      } else {
+        prevDown = false;
+      }
+      if (prevDown) d.classList.add('down');
       d.innerHTML = '<span>' + y + '</span>';
       $('ticks').appendChild(d);
     });
