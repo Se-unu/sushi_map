@@ -1,0 +1,13 @@
+# 依赖
+node_modules/
+
+# 开发期校验/中间产物
+tools/*.png
+tools/dock.png
+assets/probe/
+assets/yujitu-1024-backup.jpg
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="author" content="月山">
+<meta name="copyright" content="© 月山">
+<meta name="description" content="东坡行迹——苏轼生平与作品的交互式地图，124 篇作品按年份与地点在《禹迹图》上依次浮现。">
+<title>东坡行迹 · 雪泥鸿爪 · 1037—1101</title>
+<style>
+  :root{
+    --ink:#2B2622; --ink2:#6B6259; --ink3:#9A8E7D;
+    --paper:#EFE4C8; --paper2:#FBF7EC; --paper3:#F3E6C4;
+    --line:#DFD3BA; --line2:#C6B79C;
+    --accent:#A98A4E;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;
+    color:var(--ink);background:var(--paper);
+    display:grid;grid-template-rows:62px 1fr 118px;height:100vh;overflow:hidden;
+  }
+  .frame{position:fixed;inset:9px;border:1px solid var(--line2);pointer-events:none;z-index:60;}
+  .frame::after{content:"";position:absolute;inset:5px;border:1px solid rgba(198,183,156,.4);}
+
+  /* ── 顶栏 ── */
+  .top{display:flex;align-items:center;gap:14px;padding:0 32px;border-bottom:1px solid var(--line);
+    background:rgba(239,228,200,.55);}
+  .brand-cn{font-family:"Kaiti SC","STKaiti","KaiTi","楷体",serif;font-size:21px;letter-spacing:.14em;}
+  .brand-en{font-size:11px;color:var(--ink3);letter-spacing:.13em;padding-top:4px;}
+  .spacer{flex:1;}
+  .chip{font-family:inherit;font-size:13px;color:var(--ink2);background:none;
+    border:1px solid var(--line2);border-radius:99px;padding:4px 15px;cursor:pointer;
+    letter-spacing:.08em;transition:.16s;}
+  .chip:hover{border-color:var(--accent);color:var(--accent);}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:var(--paper2);}
+  .ghost{font-family:inherit;font-size:12px;color:var(--ink3);background:none;border:none;
+    cursor:pointer;letter-spacing:.14em;padding:6px 2px;border-bottom:1px solid transparent;}
+  .ghost:hover{color:var(--accent);border-bottom-color:var(--accent);}
+
+  /* ── 舆图 ── */
+  .stage{position:relative;overflow:hidden;cursor:grab;touch-action:none;}
+  .stage.dragging{cursor:grabbing;}
+  .world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;}
+  .world img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none;
+    filter:contrast(1.03) saturate(1.05);}
+  .routes{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;}
+  .routes polyline{fill:none;vector-effect:non-scaling-stroke;stroke-linecap:round;stroke-linejoin:round;}
+  .grain{position:absolute;inset:0;pointer-events:none;z-index:3;
+    box-shadow:inset 0 0 120px 24px rgba(122,92,48,.22);}
+  .pins{position:absolute;inset:0;pointer-events:none;z-index:4;}
+
+  .pin{position:absolute;left:0;top:0;transform:translate(-50%,-50%);cursor:pointer;
+    pointer-events:auto;--dot-c:var(--accent);}
+  .pin .dot{display:block;width:9px;height:9px;border-radius:50%;background:var(--dot-c);
+    border:1.5px solid #FBF3DC;box-shadow:0 0 0 1px rgba(120,80,40,.4);transition:.18s;}
+  .pin:hover .dot,.pin.on .dot{width:13px;height:13px;}
+  .pin.on .dot{box-shadow:0 0 0 3px rgba(251,247,236,.9),0 0 0 4px var(--dot-c),0 0 0 5px rgba(120,80,40,.4);}
+  .pin .lbl{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;
+    font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:12.5px;color:#3E2A12;
+    letter-spacing:.08em;text-shadow:0 0 3px var(--paper3),0 0 6px var(--paper3),
+    0 0 10px var(--paper3),0 0 14px rgba(243,230,196,.85);}
+  .pin.down .lbl{top:11px;}
+  .pin.up .lbl{bottom:11px;}
+  .pin .lbl i{font-style:normal;font-size:10px;color:var(--dot-c);margin-left:2px;
+    letter-spacing:0;}
+
+  .tip{position:absolute;z-index:9;pointer-events:none;background:rgba(251,247,236,.97);
+    border:1px solid var(--line2);padding:9px 12px;max-width:250px;overflow-wrap:break-word;
+    box-shadow:0 6px 22px rgba(70,52,32,.16);opacity:0;transition:opacity .15s;}
+  .tip.show{opacity:1;}
+  .tip-h{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:12px;color:var(--accent);
+    letter-spacing:.1em;margin-bottom:6px;}
+  .tip-i{margin-bottom:7px;}
+  .tip-i:last-child{margin-bottom:0;}
+  .tip-t{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:12.5px;line-height:1.4;}
+  .tip-f{font-size:11px;color:var(--ink3);line-height:1.5;margin-top:2px;}
+
+  .zoombar{position:absolute;right:42px;bottom:22px;z-index:8;display:flex;flex-direction:column;
+    border:1px solid var(--line2);background:rgba(251,247,236,.9);}
+  .zoombar button{font-family:inherit;background:none;border:none;cursor:pointer;
+    font-size:14px;color:var(--ink2);width:30px;height:28px;line-height:1;
+    border-bottom:1px solid var(--line);padding:0;}
+  .zoombar button:last-child{border-bottom:none;font-size:10.5px;letter-spacing:.04em;}
+  .zoombar button:hover{color:var(--accent);background:rgba(169,138,78,.06);}
+
+  /* ── 底部篇目卡 ── */
+  .dock{position:absolute;left:42px;bottom:22px;width:min(880px,60vw);z-index:8;}
+  .stage:has(.panel.open) .dock{width:min(880px,calc(100vw - 528px));}
+  .dock-hd{display:flex;align-items:baseline;gap:10px;font-size:11px;letter-spacing:.13em;
+    color:#5E4A2C;margin-bottom:9px;
+    text-shadow:0 0 5px var(--paper3),0 0 9px var(--paper3),0 0 14px var(--paper3);}
+  .dock-hd b{font-weight:400;font-size:13px;color:var(--accent);letter-spacing:.1em;
+    font-family:"Kaiti SC","STKaiti","KaiTi",serif;}
+  .dock-hd .clear{cursor:pointer;color:var(--accent);border-bottom:1px solid rgba(169,138,78,.4);
+    font-size:11px;}
+  .dock-list{display:flex;gap:8px;overflow-x:auto;padding:6px 0 6px;
+    scrollbar-width:none;-ms-overflow-style:none;cursor:grab;
+    -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 26px),transparent 100%);
+    mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 26px),transparent 100%);}
+  .dock-list::-webkit-scrollbar{display:none;}
+  .dock-list.dragging{cursor:grabbing;}
+  .card{flex:0 0 172px;background:rgba(251,247,236,.95);border:1px solid var(--line2);
+    padding:9px 11px 10px;cursor:pointer;transition:.18s;position:relative;
+    overflow:hidden;overflow-wrap:break-word;}
+  .card-g{position:absolute;right:11px;bottom:10px;display:flex;pointer-events:none;}
+  .card:hover{border-color:var(--accent);transform:translateY(-2px);}
+  .card.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
+  .card-t{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:13.5px;line-height:1.45;
+    margin-bottom:4px;letter-spacing:.02em;}
+  .card-f{font-size:11px;color:var(--ink3);line-height:1.55;height:2.9em;overflow:hidden;
+    padding-right:28px;}
+  .strip{flex:0 0 76px;background:rgba(251,247,236,.5);border:1px solid rgba(150,126,88,.32);
+    padding:9px 7px 10px;cursor:pointer;transition:.18s;overflow:hidden;
+    display:flex;flex-direction:column;justify-content:flex-start;position:relative;
+    min-height:74px;}
+  .strip-g{position:absolute;right:7px;bottom:8px;display:flex;
+    pointer-events:none;}
+  .strip-d,.card-d{display:inline-flex;align-items:center;justify-content:center;
+    border-radius:2px;color:var(--paper2);opacity:.78;
+    font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-style:normal;
+    line-height:1;letter-spacing:0;}
+  .strip-d{width:20px;height:20px;font-size:11px;}
+  .card-d{width:22px;height:22px;font-size:12px;}
+  .strip:hover .strip-d,.strip.on .strip-d,
+  .card:hover .card-d,.card.on .card-d{opacity:1;}
+  .strip:hover{background:rgba(251,247,236,.9);border-color:var(--accent);}
+  .strip.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px rgba(169,138,78,.5);}
+  .strip-t{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:11.5px;line-height:1.4;
+    color:#5F5546;letter-spacing:.01em;}
+  .strip:hover .strip-t,.strip.on .strip-t{color:var(--ink);}
+  .dock-yr{flex:0 0 auto;display:flex;align-items:stretch;gap:5px;padding:0 1px;}
+  .dock-yr i{width:1px;background:rgba(150,126,88,.3);}
+  .dock-yr span{writing-mode:vertical-rl;font-size:10px;letter-spacing:.18em;color:#98835F;
+    align-self:center;font-family:"Kaiti SC","STKaiti","KaiTi",serif;}
+  .empty{font-size:12px;color:#5E4A2C;letter-spacing:.1em;padding:6px 2px;}
+
+  /* ── 详情册页 ── */
+  .panel{position:absolute;right:42px;top:24px;bottom:22px;width:396px;z-index:20;
+    background:var(--paper2);border:1px solid var(--line2);
+    box-shadow:0 14px 44px rgba(70,52,32,.2);overflow:hidden;
+    display:flex;transform:translateX(calc(100% + 60px));
+    transition:transform .42s cubic-bezier(.2,.85,.25,1);}
+  .panel.open{transform:none;}
+  .panel::before{content:"";position:absolute;inset:5px;border:1px solid rgba(198,183,156,.4);pointer-events:none;}
+  .panel-in{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:30px 26px 24px;
+    scrollbar-width:thin;overflow-wrap:break-word;word-break:break-word;}
+  .panel-in::-webkit-scrollbar{width:5px;}
+  .panel-in::-webkit-scrollbar-thumb{background:var(--line2);}
+  .panel-close{position:absolute;top:8px;right:10px;z-index:3;background:none;border:none;
+    font-size:19px;color:var(--ink3);cursor:pointer;font-family:inherit;line-height:1;padding:4px;}
+  .panel-close:hover{color:var(--accent);}
+  .p-seal{display:inline-flex;align-items:center;justify-content:center;width:27px;height:27px;
+    background:var(--accent);color:var(--paper2);font-size:13px;border-radius:2px;
+    font-family:"Kaiti SC","STKaiti","KaiTi",serif;margin-bottom:14px;}
+  .p-title{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:22px;font-weight:400;
+    line-height:1.5;margin:0 0 9px;letter-spacing:.04em;}
+  .p-sub{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:13px;color:var(--ink3);
+    line-height:1.6;margin:-4px 0 10px;letter-spacing:.03em;}
+  .p-meta{font-size:11.5px;color:var(--ink3);letter-spacing:.07em;padding-bottom:14px;
+    border-bottom:1px solid var(--line);margin-bottom:18px;}
+  .p-famous{border-left:2px solid var(--accent);padding:2px 0 2px 14px;margin-bottom:20px;
+    font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:15.5px;line-height:2;color:var(--ink);}
+  .p-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:16px;}
+  .p-tabs button{font-family:inherit;background:none;border:none;font-size:13px;color:var(--ink3);
+    padding:7px 11px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;
+    letter-spacing:.1em;}
+  .p-tabs button:hover{color:var(--ink2);}
+  .p-tabs button.on{color:var(--accent);border-bottom-color:var(--accent);}
+  .p-body{font-size:15px;line-height:2.1;letter-spacing:.03em;overflow-wrap:break-word;}
+  .p-body .ln{margin:0;}
+  .p-body .para{text-indent:2em;margin:0 0 13px;line-height:2;}
+  .p-body .part{font-size:11px;letter-spacing:.3em;color:var(--accent);
+    text-align:center;margin:20px 0 12px;opacity:.85;}
+  .p-body .part:first-child{margin-top:2px;}
+  .note-item{display:flex;gap:11px;margin-bottom:11px;font-size:13.5px;line-height:1.9;}
+  .note-w{color:var(--accent);flex:0 0 44px;}
+  .p-foot{margin-top:22px;padding-top:13px;border-top:1px solid var(--line);
+    font-size:11.5px;line-height:1.85;color:var(--ink3);}
+
+  /* ── 时间轴 ── */
+  .tl{border-top:1px solid var(--line);padding:0 42px 8px;position:relative;
+    background:rgba(239,228,200,.55);}
+  .tl-top{display:flex;align-items:center;gap:14px;padding:9px 0 0;}
+  .play{width:29px;height:29px;border-radius:50%;border:1px solid var(--line2);background:none;
+    color:var(--ink);cursor:pointer;font-size:10px;display:flex;align-items:center;
+    justify-content:center;font-family:inherit;transition:.16s;padding:0;}
+  .play:hover{border-color:var(--accent);color:var(--accent);}
+  .tl-now b{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:17px;letter-spacing:.08em;
+    font-weight:400;margin-right:9px;}
+  .tl-now span{font-size:11.5px;color:var(--ink3);margin-right:13px;letter-spacing:.06em;}
+  .tl-hint{margin-left:auto;font-size:11px;color:var(--ink3);letter-spacing:.1em;}
+  .axis-wrap{position:relative;height:78px;cursor:pointer;touch-action:none;}
+  .axis{position:absolute;left:0;right:0;top:42px;height:1px;background:var(--line2);}
+  .axis-fill{position:absolute;left:0;top:41px;height:2px;background:var(--accent);opacity:.42;}
+  .tk{position:absolute;top:37px;width:1px;height:5px;background:var(--line2);}
+  .tk span{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:10.5px;
+    color:var(--ink3);letter-spacing:.03em;white-space:nowrap;}
+  .tk.down span{bottom:auto;top:8px;}
+  .mk{position:absolute;top:38px;width:2px;height:8px;transform:translateX(-50%);
+    background:var(--accent);opacity:.2;transition:opacity .22s,height .22s;}
+  .mk.on{opacity:.9;height:12px;top:36px;}
+  .ev{position:absolute;top:4px;transform:translateX(-50%);font-size:10.5px;color:var(--accent);
+    white-space:nowrap;letter-spacing:.05em;opacity:.8;}
+  .ev::after{content:"";position:absolute;left:50%;top:15px;width:1px;height:24px;
+    background:var(--accent);opacity:.22;}
+  .needle{position:absolute;top:18px;bottom:6px;width:1px;background:var(--accent);
+    transform:translateX(-50%);pointer-events:none;}
+  .needle::before{content:"";position:absolute;top:-5px;left:50%;transform:translateX(-50%);
+    width:9px;height:9px;border-radius:50%;background:var(--accent);}
+
+  /* ── 体例 ── */
+  .modal{position:fixed;inset:0;z-index:80;background:rgba(43,38,34,.32);
+    display:none;align-items:center;justify-content:center;padding:24px;}
+  .modal.open{display:flex;}
+  .modal-in{background:var(--paper2);border:1px solid var(--line2);max-width:540px;width:100%;
+    padding:30px 34px 26px;position:relative;box-shadow:0 20px 60px rgba(60,45,30,.28);
+    max-height:86vh;overflow-y:auto;overflow-x:hidden;overflow-wrap:break-word;word-break:break-word;}
+  .modal-in h3{font-family:"Kaiti SC","STKaiti","KaiTi",serif;font-size:17px;font-weight:400;
+    margin:0 0 16px;letter-spacing:.12em;}
+  .modal-in p{font-size:13px;line-height:2.05;color:var(--ink2);margin:0 0 11px;}
+  .modal-in p b{font-weight:400;color:var(--accent);}
+
+  @media (max-width:960px){
+    body{grid-template-rows:54px 1fr 106px;}
+    .top{padding:0 18px;gap:9px;}
+    .brand-en,.tl-hint{display:none;}
+    .dock{left:14px;width:calc(100% - 28px);bottom:14px;}
+    .card{flex:0 0 148px;}
+    .tl{padding:0 18px 6px;}
+    .zoombar{right:14px;top:14px;bottom:auto;}
+    .panel{right:0;left:0;top:auto;bottom:0;width:auto;height:66vh;transform:translateY(110%);
+      border-left:none;border-right:none;border-bottom:none;}
+    .panel.open{transform:none;}
+    .frame{inset:5px;}
+  }
+</style>
+</head>
+<body>
+<div class="frame"></div>
+
+<header class="top">
+  <div class="brand-cn">东坡行迹</div>
+  <div class="brand-en">雪泥鸿爪 · 1037 — 1101</div>
+  <div class="spacer"></div>
+  <button class="chip on" data-g="all">全部</button>
+  <button class="chip" data-g="词">词</button>
+  <button class="chip" data-g="诗">诗</button>
+  <button class="chip" data-g="文">文</button>
+  <button class="chip" data-g="尺牍">尺牍</button>
+  <button class="ghost" id="btnNote">体例</button>
+</header>
+
+<main class="stage" id="stage">
+  <div class="world" id="world">
+    <img id="chart" src="assets/yujitu.jpg" alt="宋《禹迹图》石刻拓本">
+    <svg class="routes" id="routes" viewBox="0 0 3200 3276"></svg>
+  </div>
+  <div class="grain"></div>
+  <div class="pins" id="pins"></div>
+  <div class="tip" id="tip"></div>
+
+  <div class="zoombar">
+    <button id="zin" title="放大">＋</button>
+    <button id="zout" title="缩小">－</button>
+    <button id="zfit" title="复位">全图</button>
+  </div>
+
+  <div class="dock">
+    <div class="dock-hd">
+      <b id="dockY">1101</b><span>年及此前所作</span>
+      <span id="dockN"></span>
+      <span class="clear" id="dockClear" hidden>仅看此地 ×</span>
+    </div>
+    <div class="dock-list" id="dockList"></div>
+  </div>
+
+  <aside class="panel" id="panel">
+    <button class="panel-close" id="btnClose" aria-label="关闭">×</button>
+    <div class="panel-in">
+      <div class="p-seal" id="pSeal">词</div>
+      <h2 class="p-title" id="pTitle"></h2>
+      <div class="p-sub" id="pSub" style="display:none"></div>
+      <div class="p-meta" id="pMeta"></div>
+      <div class="p-famous" id="pFamous"></div>
+      <div class="p-tabs" id="pTabs">
+        <button data-t="text" class="on">全文</button>
+        <button data-t="tr">译文</button>
+        <button data-t="note">注释</button>
+        <button data-t="bg">背景</button>
+      </div>
+      <div class="p-body" id="pBody"></div>
+      <div class="p-foot" id="pFoot"></div>
+    </div>
+  </aside>
+</main>
+
+<footer class="tl">
+  <div class="tl-top">
+    <button class="play" id="btnPlay">▶</button>
+    <div class="tl-now">
+      <b id="tlYear">1101 年</b>
+      <span id="tlAge">66 岁</span>
+      <span id="tlWhere">常州（江苏常州）</span>
+    </div>
+    <div class="tl-hint">拖动时间轴 · 节点按年份依次浮现 · 地图可拖动缩放</div>
+  </div>
+  <div class="axis-wrap" id="axisWrap">
+    <div class="axis"></div>
+    <div class="axis-fill" id="axisFill"></div>
+    <div id="ticks"></div>
+    <div id="marks"></div>
+    <div id="events"></div>
+    <div class="needle" id="needle"></div>
+  </div>
+</footer>
+
+<div class="modal" id="modal">
+  <div class="modal-in">
+    <button class="panel-close" id="btnModalClose">×</button>
+    <h3>体例</h3>
+    <p>底图为宋刻《禹迹图》拓本（阜昌七年／1136 年刻石，与绍兴十二年／1142 年镇江重校本同出一源）。计里画方，横七十格、纵七十三格，每方折地百里，是现存最早的石刻地图之一。</p>
+    <p><b>古图不是今图。</b>图上并无现代国界、行政区划与海域主张，只标宋人眼中的山川州郡；本页不作任何现代地理或边界解读。节点位置为近似配准，仅供行迹参照。</p>
+    <p>本页现收 <b>124 篇</b>（词 38、诗 32、文 32、尺牍 22），跨度 1057—1101，覆盖自汴京应举、凤翔签判到卒于常州的全部阶段。《古文观止》所收苏轼十七篇已全数在内。</p>
+    <p>原文依《苏轼诗集》《苏轼文集》《东坡乐府》通行本；《答秦太虚书》《答李端叔书》《潮州韩文公庙碑》《答谢民师书》《石钟山记》等长篇仅存节选，《超然台记》《前赤壁赋》《后赤壁赋》等译文为节译，皆于篇首注明。省试程文与《进论》诸篇，据《苏轼文集》卷一、卷三、卷四。</p>
+    <p>尺牍一体另立，不与文章同科。所选二十二篇分处密州、黄州、汴京、杭州、惠州、儋州，皆据《苏轼文集》《东坡全集》尺牍诸卷，篇题多为后人所加，原文全录。</p>
+    <p>系年多依孔凡礼《苏轼年谱》通行说法，<b>存异说者于篇末标注</b>。年龄用虚岁。</p>
+    <p>同一地点多篇者不另立点，点上数字为篇数，悬停可看题名与名句。拓本影像取自公开文献，若正式发布，建议替换为博物馆授权的高清扫描。</p>
+    <p style="text-align:right;color:var(--ink3);margin-bottom:0;">编撰 · 月山</p>
+  </div>
+</div>
+
+<script src="data/route.js"></script>
+<script src="data/works.js"></script>
+<script>
+(function () {
+  const P = window.SUSHI_PLACES, WORKS = window.SUSHI_WORKS,
+        ROUTE = window.SUSHI_ROUTE, EVENTS = window.SUSHI_EVENTS;
+  const Y0 = 1037, Y1 = 1101, SPAN = Y1 - Y0;
+  const GC = { '词': '#9E3B32', '诗': '#33636B', '文': '#4A423A', '尺牍': '#6B6655' };
+  /* 底图实际像素：美国国会图书馆藏 1903 年法国远东学院拓本，经 IIIF 取 3200 宽 */
+  const IMG_W = 3200, IMG_H = 3276;
+
+  /* 古图配准：全部 26 个地点已在 route.js 用 mapPos 精确锚定到《禹迹图》地名；
+     此 GEO 线性投影仅作无 mapPos 时的兜底（当前无此类地点），保留以防新增。 */
+  const GEO = { ax: 3.73, ay: 4.39, lng: 121.0, lat: 30.5, x: 85.0, y: 51.0 };
+
+  const state = {
+    year: Y1, genre: 'all', sel: null, tab: 'text', place: null,
+    dragging: false, playing: false
+  };
+
+  const $ = id => document.getElementById(id);
+  const yearPct = y => ((y - Y0) / SPAN) * 100;
+
+  const PLACES = {};
+  Object.keys(P).forEach(k => {
+    const p = P[k];
+    const x = p.mapPos ? p.mapPos[0] : GEO.x + (p.lng - GEO.lng) * GEO.ax;
+    const y = p.mapPos ? p.mapPos[1] : GEO.y - (p.lat - GEO.lat) * GEO.ay;
+    PLACES[k] = { ancient: p.ancient, modern: p.modern, x: x, y: y };
+  });
+
+  const hasWork = {};
+  WORKS.forEach(w => { hasWork[w.p] = 1; });
+  const order = Object.keys(PLACES).filter(k => ROUTE.some(r => r.p === k) || hasWork[k]);
+  order.sort((a, b) => PLACES[a].x - PLACES[b].x);
+  let prev = null;
+  order.forEach(k => {
+    const a = PLACES[k];
+    a.side = 'down';
+    if (prev && Math.abs(a.x - prev.x) < 3.2 && Math.abs(a.y - prev.y) < 3.0) {
+      a.side = prev.side === 'down' ? 'up' : 'down';
+    }
+    prev = a;
+  });
+
+  /* ────────── 视图 ────────── */
+  const view = { s: 1, tx: 0, ty: 0, min: 0.2, max: 3 };
+
+  /* 缓存 stage 尺寸：拖动/缩放中频繁调用，读取布局属性会强制回流，
+     而 stage 尺寸只在 resize 时改变，缓存可消除高频 reflow */
+  let _stageSize = { w: 0, h: 0 };
+  function refreshStageSize() {
+    const el = $('stage');
+    _stageSize.w = el.clientWidth;
+    _stageSize.h = el.clientHeight;
+  }
+  function stageSize() {
+    if (!_stageSize.w) refreshStageSize();
+    return _stageSize;
+  }
+
+  function fit() {
+    const r = stageSize();
+    const s = Math.min(r.w / (IMG_W + 56), r.h / (IMG_H + 56));
+    view.s = s;
+    /* 缩小下限：全图再退一档，可看清行迹全貌 */
+    view.min = s * 0.82;
+    /* 放大上限：锚定「原图像素」而非 fit 倍率——view.s=1 即原图 1:1，
+       最多放到原图的 1.25 倍（view.s=1.25），小屏也能看清碑刻小字，大屏不会放大到糊 */
+    view.max = 1.25;
+    view.tx = (r.w - IMG_W * s) / 2;
+    view.ty = (r.h - IMG_H * s) / 2;
+    applyView();
+  }
+
+  function clampView() {
+    const r = stageSize();
+    const w = IMG_W * view.s, h = IMG_H * view.s;
+    const mx = Math.max(80, r.w * 0.3), my = Math.max(80, r.h * 0.3);
+    view.tx = Math.min(r.w - 60, Math.max(mx - w, view.tx));
+    view.ty = Math.min(r.h - 60, Math.max(my - h, view.ty));
+  }
+
+  function applyView() {
+    const w = $('world');
+    w.style.width = IMG_W + 'px';
+    w.style.height = IMG_H + 'px';
+    w.style.transform = 'translate(' + view.tx.toFixed(2) + 'px,' + view.ty.toFixed(2) +
+      'px) scale(' + view.s.toFixed(4) + ')';
+    layoutPinsGeo();
+  }
+
+  /* rAF 节流：拖动/缩放的高频事件合并到每帧一次，避免每事件触发一次重算 */
+  let rafPending = false;
+  const scheduleView = () => {
+    if (rafPending) return;
+    rafPending = true;
+    requestAnimationFrame(() => { rafPending = false; applyView(); });
+  };
+
+  function zoomAt(cx, cy, k, defer) {
+    const ns = Math.max(view.min, Math.min(view.max, view.s * k));
+    const real = ns / view.s;
+    view.tx = cx - (cx - view.tx) * real;
+    view.ty = cy - (cy - view.ty) * real;
+    view.s = ns;
+    clampView();
+    if (defer) scheduleView(); else applyView();
+  }
+
+  /* ────────── 节点 ────────── */
+  const pinEls = {};
+
+  function buildPins() {
+    const box = $('pins');
+    box.innerHTML = '';
+    order.forEach(k => {
+      const p = PLACES[k];
+      const el = document.createElement('div');
+      el.className = 'pin ' + p.side;
+      el.innerHTML = '<span class="dot"></span><span class="lbl">' + p.ancient + '<i></i></span>';
+      el.addEventListener('click', ev => { ev.stopPropagation(); pickPlace(k); });
+      el.addEventListener('mouseenter', () => showTip(k));
+      el.addEventListener('mouseleave', hideTip);
+      box.appendChild(el);
+      pinEls[k] = el;
+    });
+  }
+
+  /* 只更新图钉坐标（拖动/缩放每帧调用）—— 纯几何，不碰篇数/颜色 */
+  function layoutPinsGeo() {
+    order.forEach(k => {
+      const p = PLACES[k], el = pinEls[k];
+      if (!el) return;
+      el.style.left = (view.tx + p.x / 100 * IMG_W * view.s).toFixed(1) + 'px';
+      el.style.top = (view.ty + p.y / 100 * IMG_H * view.s).toFixed(1) + 'px';
+    });
+  }
+
+  /* 更新图钉的篇数/显隐/颜色（仅在 year 或 genre 变化时调用） */
+  function layoutPinsState() {
+    order.forEach(k => {
+      const el = pinEls[k];
+      if (!el) return;
+      const list = worksAt(k);
+      el.querySelector('.lbl i').textContent = list.length > 1 ? list.length : '';
+      el.style.display = list.length ? '' : 'none';
+      el.classList.toggle('on', state.place === k);
+      /* 点位按体裁着色：筛选档即该体裁色；「全」档取该地当前时间点最新一篇的体裁色 */
+      const lead = list[list.length - 1];
+      const col = lead ? GC[lead.genre] : GC['诗'];
+      el.style.setProperty('--dot-c', col);
+    });
+  }
+
+  function layoutPins() {
+    layoutPinsGeo();
+    layoutPinsState();
+  }
+
+  /* 缓存：worksAt 只依赖 state.year 与 state.genre，拖动缩放时二者不变，
+     缓存后可避免每帧对全数组做 26 次 filter+sort（卡顿主因之一） */
+  let _wsCacheKey = null, _wsCache = null;
+  function worksAt(k) {
+    const key = state.year + '|' + state.genre;
+    if (key !== _wsCacheKey) {
+      const byP = {};
+      WORKS.forEach(w => {
+        if (w.year <= state.year && (state.genre === 'all' || w.genre === state.genre)) {
+          (byP[w.p] = byP[w.p] || []).push(w);
+        }
+      });
+      Object.keys(byP).forEach(p => byP[p].sort((a, b) => a.year - b.year));
+      _wsCache = byP;
+      _wsCacheKey = key;
+    }
+    return _wsCache[k] || [];
+  }
+
+  let tipTimer = 0;
+  function showTip(k) {
+    clearTimeout(tipTimer);
+    const list = worksAt(k);
+    if (!list.length) return;
+    const p = PLACES[k], tip = $('tip');
+    const shown = list.slice(-3).reverse();
+    tip.innerHTML = '<div class="tip-h">' + p.ancient + '　' + p.modern + '　' +
+      list.length + ' 篇</div>' + shown.map(w =>
+        '<div class="tip-i"><div class="tip-t">' + (w.label || w.title) + '</div>' +
+        '<div class="tip-f">' + w.famous[0] + '</div></div>').join('');
+    tip.classList.add('show');
+    const el = pinEls[k];
+    const x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+    const r = stageSize();
+    let tx = x + 18, ty = y + 10;
+    if (tx + 262 > r.w) tx = Math.max(8, x - 262);
+    if (ty + 170 > r.h) ty = Math.max(8, y - 168);
+    tip.style.left = tx + 'px';
+    tip.style.top = ty + 'px';
+  }
+  function hideTip() {
+    tipTimer = setTimeout(() => $('tip').classList.remove('show'), 140);
+  }
+
+  function pickPlace(k) {
+    state.place = (state.place === k) ? null : k;
+    if (state.place) {
+      const list = worksAt(k);
+      if (list.length === 1) selectWork(list[0].id, false);
+    }
+    renderDock();
+    layoutPins();
+    hideTip();
+  }
+
+  /* ────────── 行迹线 ────────── */
+  function drawRoutes() {
+    const svg = $('routes');
+    const past = [], fut = [];
+    let cur = null;
+    for (let i = 0; i < ROUTE.length; i++) {
+      const a = PLACES[ROUTE[i].p];
+      const pt = [a.x / 100 * IMG_W, a.y / 100 * IMG_H];
+      if (i === 0) { cur = pt; continue; }
+      const seg = [cur, pt];
+      if (ROUTE[i].y <= state.year) past.push(seg); else fut.push(seg);
+      cur = pt;
+    }
+    const p = s => s.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ');
+    svg.innerHTML =
+      fut.map(s => '<polyline points="' + p(s) + '" stroke="#A08C6A" stroke-width="2.5" stroke-dasharray="4 4" opacity=".45"/>').join('') +
+      past.map(s => '<polyline points="' + p(s) + '" stroke="#7A6A55" stroke-width="4" opacity=".82"/>').join('');
+  }
+
+  /* ────────── 时间轴 ────────── */
+  /* 关键年份：人生重大转折 + 该节点有篇目可看（出生年 1037 作为唯一起点例外）。
+     1071 年苏轼到任杭州但尚无作品，故改标 1072（杭州第一批篇目）；
+     不再按「每十年」机械标刻度。 */
+  const KEY_YEARS = [1037, 1057, 1061, 1072, 1079, 1080, 1084, 1089, 1094, 1097, 1100, 1101];
+  function buildAxis() {
+    KEY_YEARS.forEach((y, i) => {
+      const d = document.createElement('div');
+      d.className = 'tk';
+      d.style.left = yearPct(y) + '%';
+      /* 相邻年份过近（差 1 年）时，数字移到轴下方，避免重叠 */
+      if (i > 0 && y - KEY_YEARS[i - 1] <= 1) d.classList.add('down');
+      d.innerHTML = '<span>' + y + '</span>';
+      $('ticks').appendChild(d);
+    });
+    WORKS.forEach(w => {
+      const d = document.createElement('div');
+      d.className = 'mk';
+      d.style.left = yearPct(w.year) + '%';
+      d.dataset.id = w.id;
+      d.style.background = GC[w.genre];
+      $('marks').appendChild(d);
+    });
+    EVENTS.forEach(e => {
+      const d = document.createElement('div');
+      d.className = 'ev';
+      d.style.left = yearPct(e.y) + '%';
+      d.textContent = e.t;
+      $('events').appendChild(d);
+    });
+  }
+
+  function currentPlace(y) {
+    let cur = null;
+    for (const r of ROUTE) { if (r.y <= y) cur = r; else break; }
+    return cur;
+  }
+
+  function setYear(y, force) {
+    const v = Math.max(Y0, Math.min(Y1, Math.round(y)));
+    const changed = v !== state.year;
+    state.year = v;
+
+    const pct = yearPct(v);
+    $('needle').style.left = pct + '%';
+    $('axisFill').style.width = pct + '%';
+    $('tlYear').textContent = v + ' 年';
+    $('tlAge').textContent = (v - 1035) + ' 岁';
+
+    const at = currentPlace(v);
+    $('tlWhere').textContent = at ? P[at.p].ancient + '（' + P[at.p].modern + '）' : '—';
+
+    if (changed || force) {
+      if (state.place && !worksAt(state.place).length) state.place = null;
+      renderDock();
+      renderMarks();
+      drawRoutes();
+      layoutPins();
+    }
+  }
+
+  function renderMarks() {
+    document.querySelectorAll('.mk').forEach(el => {
+      const w = WORKS.find(x => x.id === el.dataset.id);
+      const ok = w && (state.genre === 'all' || w.genre === state.genre);
+      el.style.display = ok ? '' : 'none';
+      el.classList.toggle('on', !!ok && w.year <= state.year);
+    });
+  }
+
+  function visibleWorks() {
+    return WORKS.filter(w => w.year <= state.year &&
+      (state.genre === 'all' || w.genre === state.genre) &&
+      (!state.place || w.p === state.place));
+  }
+
+  function sealChar(g) { return g === '尺牍' ? '牍' : g; }
+
+  function dockCard(w, big) {
+    const d = document.createElement('div');
+    d.className = (big ? 'card' : 'strip') + (w.id === state.sel ? ' on' : '');
+    d.title = (w.label || w.title) + '　' + w.date;
+    const seal = '<i class="' + (big ? 'card-d' : 'strip-d') + '" style="background:' +
+      GC[w.genre] + '">' + sealChar(w.genre) + '</i>';
+    d.innerHTML = big
+      ? '<div class="card-t">' + (w.label || w.title) + '</div>' +
+        '<div class="card-f">' + w.famous[0] + '</div>' +
+        '<div class="card-g">' + seal + '</div>'
+      : '<div class="strip-t">' + (w.label || w.title) + '</div>' +
+        '<div class="strip-g">' + seal + '</div>';
+    d.addEventListener('click', () => { if (!dockMoved) selectWork(w.id, true); });
+    return d;
+  }
+
+  function dockYear(y) {
+    const g = document.createElement('div');
+    g.className = 'dock-yr';
+    g.innerHTML = '<i></i><span>' + y + '</span>';
+    return g;
+  }
+
+  function renderDock(keepScroll) {
+    const list = $('dockList');
+    const keep = keepScroll ? list.scrollLeft : 0;
+    const vis = visibleWorks().sort((a, b) => b.year - a.year);
+    const now = vis.filter(w => w.year === state.year);
+    const past = vis.filter(w => w.year < state.year);
+    $('dockY').textContent = state.year;
+    $('dockN').textContent = vis.length
+      ? (now.length ? '当年 ' + now.length + ' 篇 · 此前 ' + past.length + ' 篇' : '此前 ' + vis.length + ' 篇')
+      : '';
+    $('dockClear').hidden = !state.place;
+    list.innerHTML = '';
+    if (!vis.length) {
+      list.innerHTML = '<div class="empty">此处此前尚无存稿入录</div>';
+      return;
+    }
+    now.forEach(w => list.appendChild(dockCard(w, true)));
+    let cur = null;
+    past.forEach(w => {
+      if (w.year !== cur) { cur = w.year; list.appendChild(dockYear(cur)); }
+      list.appendChild(dockCard(w, false));
+    });
+    list.scrollLeft = keep;
+  }
+
+  let dockMoved = false;
+  (function dockDrag() {
+    const el = $('dockList');
+    let down = false, sx = 0, sl = 0;
+    el.addEventListener('mousedown', e => {
+      down = true; dockMoved = false; sx = e.pageX; sl = el.scrollLeft;
+    });
+    window.addEventListener('mousemove', e => {
+      if (!down) return;
+      const dx = e.pageX - sx;
+      if (Math.abs(dx) > 4) { dockMoved = true; el.classList.add('dragging'); }
+      if (dockMoved) el.scrollLeft = sl - dx;
+    });
+    window.addEventListener('mouseup', () => {
+      down = false; el.classList.remove('dragging');
+      setTimeout(() => { dockMoved = false; }, 0);
+    });
+    el.addEventListener('wheel', e => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0) return;
+      const next = el.scrollLeft + e.deltaY;
+      if ((e.deltaY < 0 && el.scrollLeft > 0) || (e.deltaY > 0 && el.scrollLeft < max)) {
+        el.scrollLeft = next; e.preventDefault();
+      }
+    }, { passive: false });
+  })();
+
+  /* ────────── 详情 ────────── */
+  function selectWork(id, pan) {
+    const w = WORKS.find(x => x.id === id);
+    if (!w) return;
+    state.sel = id;
+    if (w.year > state.year) setYear(w.year);
+
+    renderPanel(w);
+    renderDock(true);
+    layoutPins();
+    $('panel').classList.add('open');
+
+    if (pan) {
+      const p = PLACES[w.p];
+      const target = Math.min(view.max, Math.max(view.s, view.min * 2.1));
+      const sx = p.x / 100 * IMG_W, sy = p.y / 100 * IMG_H;
+      const r = stageSize();
+      view.s = target;
+      view.tx = r.w * 0.4 - sx * target;
+      view.ty = r.h * 0.5 - sy * target;
+      clampView();
+      const world = $('world');
+      world.style.transition = 'transform .5s cubic-bezier(.2,.8,.25,1)';
+      applyView();
+      setTimeout(() => { world.style.transition = ''; }, 560);
+    }
+  }
+
+  function renderPanel(w) {
+    const pl = P[w.p], seal = $('pSeal');
+    seal.textContent = w.genre === '尺牍' ? '牍' : w.genre;
+    seal.style.background = GC[w.genre];
+    $('pTitle').textContent = w.label || w.title;
+    $('pMeta').textContent = w.date + ' · ' + (w.year - 1035) + ' 岁 · ' +
+      pl.ancient + '（' + pl.modern + '）';
+    /* 长题：主标题用短 label，完整原题以小字副题显示，避免标题换行溢出 */
+    $('pSub').textContent = (w.label && w.label !== w.title) ? w.title : '';
+    $('pSub').style.display = (w.label && w.label !== w.title) ? '' : 'none';
+    $('pFamous').innerHTML = w.famous.map(s => '<div>「' + s + '」</div>').join('');
+    $('pFoot').innerHTML = w.note || '';
+    state.tab = 'text';
+    document.querySelectorAll('#pTabs button').forEach(b =>
+      b.classList.toggle('on', b.dataset.t === 'text'));
+    paintTab(w);
+    $('panel').querySelector('.panel-in').scrollTop = 0;
+  }
+
+  function paintTab(w) {
+    const t = state.tab;
+    let html = '';
+    if (t === 'text') {
+      html = w.genre === '文' || w.genre === '尺牍'
+        ? w.text.map(p => '<p class="para">' + p + '</p>').join('')
+        : w.text.map(l => l.slice(0, 2) === '——'
+            ? '<div class="part">' + l.slice(2) + '</div>'
+            : '<div class="ln">' + l + '</div>').join('');
+    } else if (t === 'tr') {
+      html = (Array.isArray(w.translation) ? w.translation : [w.translation])
+        .map(p => '<p class="para">' + p + '</p>').join('');
+    } else if (t === 'note') {
+      html = (w.notes || []).map(n =>
+        '<div class="note-item"><span class="note-w">' + n[0] + '</span><span>' +
+        n[1] + '</span></div>').join('');
+    } else {
+      html = '<p class="para">' + w.background + '</p>';
+    }
+    $('pBody').innerHTML = html;
+  }
+
+  /* ────────── 播放 ────────── */
+  let rafId = null;
+
+  function togglePlay() {
+    if (state.playing) {
+      state.playing = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      $('btnPlay').textContent = '▶';
+      return;
+    }
+    if (state.year >= Y1) setYear(Y0);
+    state.playing = true;
+    $('btnPlay').textContent = '❚❚';
+    const from = state.year;
+    const dur = 20000 * (Y1 - from) / SPAN + 500;
+    const t0 = performance.now();
+    const step = t => {
+      if (!state.playing) return;
+      const k = Math.min(1, (t - t0) / dur);
+      setYear(from + (Y1 - from) * k);
+      if (k < 1) rafId = requestAnimationFrame(step);
+      else { state.playing = false; $('btnPlay').textContent = '▶'; }
+    };
+    rafId = requestAnimationFrame(step);
+  }
+
+  function yearFromX(clientX) {
+    const r = $('axisWrap').getBoundingClientRect();
+    const k = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+    setYear(Y0 + k * SPAN);
+  }
+
+  /* ────────── 手势 ────────── */
+  function dist(t) {
+    return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+  }
+
+  function initGestures() {
+    const stage = $('stage');
+    let drag = null;
+
+    stage.addEventListener('pointerdown', e => {
+      if (e.target.closest('.pin') || e.target.closest('.zoombar') ||
+          e.target.closest('.dock') || e.target.closest('.panel')) return;
+      drag = { x: e.clientX, y: e.clientY, tx: view.tx, ty: view.ty, moved: false };
+      stage.classList.add('dragging');
+      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    stage.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      view.tx = drag.tx + dx;
+      view.ty = drag.ty + dy;
+      clampView();
+      scheduleView();
+    });
+    const endDrag = () => {
+      if (drag && !drag.moved) {
+        if (state.place) { state.place = null; renderDock(); layoutPins(); }
+        else if (state.sel) { $('panel').classList.remove('open'); state.sel = null; renderDock(); }
+      }
+      drag = null;
+      stage.classList.remove('dragging');
+    };
+    stage.addEventListener('pointerup', endDrag);
+    stage.addEventListener('pointercancel', endDrag);
+
+    stage.addEventListener('wheel', e => {
+      e.preventDefault();
+      const r = stageSize();
+      zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0016), true);
+    }, { passive: false });
+
+    stage.addEventListener('dblclick', e => {
+      const r = stageSize();
+      zoomAt(e.clientX - r.left, e.clientY - r.top, 1.6);
+    });
+
+    $('zin').addEventListener('click', () => {
+      const r = stageSize(); zoomAt(r.w / 2, r.h / 2, 1.45);
+    });
+    $('zout').addEventListener('click', () => {
+      const r = stageSize(); zoomAt(r.w / 2, r.h / 2, 1 / 1.45);
+    });
+    $('zfit').addEventListener('click', () => fit());
+
+    let pinch = null;
+    stage.addEventListener('touchstart', e => {
+      if (e.touches.length === 2) pinch = { d: dist(e.touches), s: view.s };
+    }, { passive: true });
+    stage.addEventListener('touchmove', e => {
+      if (e.touches.length === 2 && pinch) {
+        const k = dist(e.touches) / pinch.d;
+        const r = stageSize();
+        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        zoomAt(cx, cy, (pinch.s * k) / view.s, true);
+      }
+    }, { passive: true });
+    stage.addEventListener('touchend', () => { pinch = null; }, { passive: true });
+
+    window.addEventListener('resize', () => { refreshStageSize(); fit(); });
+  }
+
+  /* ────────── 界面 ────────── */
+  function initUI() {
+    document.querySelectorAll('.chip').forEach(c => {
+      c.addEventListener('click', () => {
+        document.querySelectorAll('.chip').forEach(x => x.classList.remove('on'));
+        c.classList.add('on');
+        state.genre = c.dataset.g;
+        state.sel = null;
+        if (state.place && !worksAt(state.place).length) state.place = null;
+        renderDock(); renderMarks(); layoutPins();
+      });
+    });
+
+    document.querySelectorAll('#pTabs button').forEach(b => {
+      b.addEventListener('click', () => {
+        state.tab = b.dataset.t;
+        document.querySelectorAll('#pTabs button').forEach(x =>
+          x.classList.toggle('on', x === b));
+        const w = WORKS.find(x => x.id === state.sel);
+        if (w) paintTab(w);
+      });
+    });
+
+    $('btnClose').addEventListener('click', () => {
+      $('panel').classList.remove('open');
+      state.sel = null;
+      renderDock();
+    });
+
+    $('dockClear').addEventListener('click', ev => {
+      ev.stopPropagation();
+      state.place = null;
+      renderDock();
+      layoutPins();
+    });
+
+    $('btnPlay').addEventListener('click', togglePlay);
+
+    $('axisWrap').addEventListener('pointerdown', e => {
+      state.dragging = true;
+      if (state.playing) togglePlay();
+      try { $('axisWrap').setPointerCapture(e.pointerId); } catch (err) {}
+      yearFromX(e.clientX);
+    });
+    $('axisWrap').addEventListener('pointermove', e => {
+      if (state.dragging) yearFromX(e.clientX);
+    });
+    const stop = () => { state.dragging = false; };
+    $('axisWrap').addEventListener('pointerup', stop);
+    $('axisWrap').addEventListener('pointercancel', stop);
+
+    $('btnNote').addEventListener('click', () => $('modal').classList.add('open'));
+    $('btnModalClose').addEventListener('click', () => $('modal').classList.remove('open'));
+    $('modal').addEventListener('click', e => {
+      if (e.target === $('modal')) $('modal').classList.remove('open');
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        $('modal').classList.remove('open');
+        $('panel').classList.remove('open');
+        state.sel = null; state.place = null;
+        renderDock(); layoutPins();
+      }
+      if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+      if (e.key === 'ArrowRight') setYear(state.year + 1);
+      if (e.key === 'ArrowLeft') setYear(state.year - 1);
+    });
+  }
+
+  function boot() {
+    buildAxis();
+    buildPins();
+    initGestures();
+    initUI();
+    drawRoutes();
+    setYear(Y1, true);
+    fit();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
