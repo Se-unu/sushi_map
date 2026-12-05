@@ -37,7 +37,7 @@ https://Se-unu.github.io/sushi_map/
 
 ```
 su-shi-map/
-├── index.html          # 单文件应用（地图/时间轴/作品栏/详情册页/体例）
+├── index.html          # 单文件应用（地图/时间轴/作品栏/详情册页/关于）
 ├── data/
 │   ├── route.js        # 26 地点坐标 + 24 段行程 + 6 件大事
 │   └── works.js        # 119 篇作品（原文/译文/注释/背景/篇末注）
