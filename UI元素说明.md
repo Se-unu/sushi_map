@@ -223,7 +223,7 @@ state = {
 | 函数 | 职责 |
 |---|---|
 | `fit()` | 初始适配：按 stage 尺寸算 fit 比例，居中底图，确定 min/max |
-| `clampView()` | 边界钳制：平移不把图拖出可视区（保留 ≥60px 余量） |
+| `clampView()` | 边界钳制：图大于视口时 `tx∈[w-图宽,0]`、`ty∈[h-图高,0]`，四边都可拖到且不露白；图小于视口时居中固定；另含 NaN 自愈兜底 |
 | `applyView()` | 把 `view` 写到 `#world` 的 `transform: translate() scale()`，并触发 `layoutPinsGeo()` |
 | `zoomAt(cx, cy, k, defer)` | 以屏幕点 `(cx,cy)` 为锚缩放 `k` 倍，缩放后钳制 |
 | `scheduleView()` | rAF 节流包装：高频事件合并到每帧一次 `applyView` |

@@ -401,8 +401,10 @@
     /* 缩小下限：全图再退一档，可看清行迹全貌 */
     view.min = s * 0.82;
     /* 放大上限：锚定「原图像素」而非 fit 倍率——view.s=1 即原图 1:1，
-       最多放到原图的 1.25 倍（view.s=1.25），小屏也能看清碑刻小字，大屏不会放大到糊 */
-    view.max = 1.25;
+       最多放到原图的 1.25 倍（view.s=1.25），小屏也能看清碑刻小字，大屏不会放大到糊。
+       Math.max(..., s)：超宽屏 fit 倍率本身可能已超 1.25，此时上限至少等于当前倍率，
+       否则初始状态即违反上限，滚轮一滚就会反缩。 */
+    view.max = Math.max(1.25, s);
     view.tx = (r.w - IMG_W * s) / 2;
     view.ty = (r.h - IMG_H * s) / 2;
     applyView();
@@ -411,9 +413,27 @@
   function clampView() {
     const r = stageSize();
     const w = IMG_W * view.s, h = IMG_H * view.s;
-    const mx = Math.max(80, r.w * 0.3), my = Math.max(80, r.h * 0.3);
-    view.tx = Math.min(r.w - 60, Math.max(mx - w, view.tx));
-    view.ty = Math.min(r.h - 60, Math.max(my - h, view.ty));
+    /* 自愈：若 tx/ty 已被污染为 NaN（历史滚轮 bug 或异常输入），先归位再钳制，
+       否则 Math.max/min 会持续返回 NaN，视图永久卡死。 */
+    if (!isFinite(view.tx) || !isFinite(view.ty)) {
+      view.tx = (r.w - w) / 2;
+      view.ty = (r.h - h) / 2;
+    }
+    /* 边界钳制（原实现用固定上界 r.w-60 / mx-w，与缩放无关，
+       放大后可将整幅地图拖出视野、露出大片空白，故改为标准钳制）：
+       · 图片大于舞台：tx ∈ [r.w - w, 0]、ty ∈ [r.h - h, 0]，
+         四边都能拖到，且永不露出空白；
+       · 图片小于舞台：居中固定，不可拖出。 */
+    if (w > r.w) {
+      view.tx = Math.min(0, Math.max(r.w - w, view.tx));
+    } else {
+      view.tx = (r.w - w) / 2;
+    }
+    if (h > r.h) {
+      view.ty = Math.min(0, Math.max(r.h - h, view.ty));
+    } else {
+      view.ty = (r.h - h) / 2;
+    }
   }
 
   function applyView() {
@@ -434,6 +454,11 @@
   };
 
   function zoomAt(cx, cy, k, defer) {
+    const r = stageSize();
+    /* 防御：异常锚点/倍率（如 NaN、非正数）一律回落，避免污染 view 后永久失去交互 */
+    if (!isFinite(k) || k <= 0) return;
+    if (!isFinite(cx)) cx = r.w / 2;
+    if (!isFinite(cy)) cy = r.h / 2;
     const ns = Math.max(view.min, Math.min(view.max, view.s * k));
     const real = ns / view.s;
     view.tx = cx - (cx - view.tx) * real;
@@ -878,13 +903,16 @@
 
     stage.addEventListener('wheel', e => {
       e.preventDefault();
-      const r = stageSize();
-      zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0016), true);
+      /* 注意：stageSize() 只提供 w/h（缓存值，无 left/top），
+         锚点必须用实时 rect 换算，否则 e.clientX - undefined = NaN，
+         会让 view.tx/ty 变成 NaN、此后拖拽与变换全部失效。 */
+      const rect = stage.getBoundingClientRect();
+      zoomAt(e.clientX - rect.left, e.clientY - rect.top, Math.exp(-e.deltaY * 0.0016), true);
     }, { passive: false });
 
     stage.addEventListener('dblclick', e => {
-      const r = stageSize();
-      zoomAt(e.clientX - r.left, e.clientY - r.top, 1.6);
+      const rect = stage.getBoundingClientRect();
+      zoomAt(e.clientX - rect.left, e.clientY - rect.top, 1.6);
     });
 
     $('zin').addEventListener('click', () => {
@@ -902,9 +930,9 @@
     stage.addEventListener('touchmove', e => {
       if (e.touches.length === 2 && pinch) {
         const k = dist(e.touches) / pinch.d;
-        const r = stageSize();
-        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2;
-        const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        const rect = stage.getBoundingClientRect();
+        const cx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+        const cy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
         zoomAt(cx, cy, (pinch.s * k) / view.s, true);
       }
     }, { passive: true });

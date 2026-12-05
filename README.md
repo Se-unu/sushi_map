@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/yueshan-wordmark-c.png" alt="月山" width="560">
+</p>
+
 # 东坡行迹 · 雪泥鸿爪
 
 苏轼（1037—1101）生平与作品的交互式地图。119 篇作品（词 38 · 诗 33 · 文 31 · 尺牍 17）按年份与地点，锚定在宋刻《禹迹图》拓本之上，随时间轴依次浮现。
@@ -39,7 +43,7 @@ su-shi-map/
 │   └── works.js        # 119 篇作品（原文/译文/注释/背景/篇末注）
 ├── assets/
 │   └── yujitu.jpg      # 3200×3276 高清《禹迹图》拓本
-├── tools/              # 配准校验脚本（node verify.js / crop.js / probe.js）
+├── tools/              # 校验脚本（node verify.js / crop.js / probe.js / test-drag.js）
 ├── 篇目价值评估.md      # 篇目价值三条尺子与收录评估
 ├── 内容准确率核查报告.md  # 119 篇全量联网核校，15 处修正清单
 ├── UI元素说明.md        # 界面元素对照 + 技术册非界面要素
