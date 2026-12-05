@@ -38,11 +38,12 @@
   .ghost{font-family:inherit;font-size:12px;color:var(--ink3);background:none;border:none;
     cursor:pointer;letter-spacing:.14em;padding:6px 2px;border-bottom:1px solid transparent;}
   .ghost:hover{color:var(--accent);border-bottom-color:var(--accent);}
-  /* 卷首入口：与体裁 chip 同款样式；margin-left 抵消 .top 的 14px gap，紧贴题名与年份 */
-  .head-note{font-family:inherit;font-size:13px;color:var(--ink2);background:none;
-    border:1px solid var(--line2);border-radius:99px;padding:4px 15px;cursor:pointer;
+  /* 卷首入口：与体裁 chip 同尺寸，但用赭金字 + 虚线边框区分（chip 为灰字实线）
+     margin-left 抵消 .top 的 14px gap，紧贴题名与年份 */
+  .head-note{font-family:inherit;font-size:13px;color:var(--accent);background:none;
+    border:1px dashed var(--accent);border-radius:99px;padding:4px 15px;cursor:pointer;
     letter-spacing:.08em;transition:.16s;margin-left:-8px;}
-  .head-note:hover{border-color:var(--accent);color:var(--accent);}
+  .head-note:hover{background:rgba(169,138,78,.12);}
 
   /* ── 舆图 ── */
   .stage{position:relative;overflow:hidden;cursor:grab;touch-action:none;}
